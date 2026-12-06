@@ -1,217 +1,244 @@
 
-# S4 — Event Ticketing
+# Requirements — S4 Event Ticketing
 
-# Requirements Document
+## 1. Project Overview
 
-# Project Overview
-A PostgreSQL database for managing event venues,
-performances, seating, ticket bookings, and check-ins.
+Ladin Tickets sells tickets for concerts, theatre plays
+and film screenings through online bookings and box offices.
 
-# Business Rules
+The company operates in six cities: Istanbul, Ankara,
+Izmir, Bursa, Antalya and Eskisehir.
 
-BR1. Each event is created by one organizer.
+The database manages venues, halls, sections, seats,
+events, performances, bookings, payments, refunds,
+promo codes and ticket check-ins.
 
-BR2. An event can have multiple performances.
+The PostgreSQL schema name is ticket.
 
-BR3. Each performance takes place at one venue.
+## 2. Actors and Operations
 
-BR4. Each venue contains multiple seats.
+| Actor | Main Operations |
+|---|---|
+| Box-office clerk | Create bookings, hold seats, confirm bookings and record payments |
+| Door staff | Validate tickets and record check-ins |
+| Event planner | Manage events, performances, price lists and usher assignments |
+| Finance officer | Manage payments, refunds and organizer contract terms |
+| Marketing officer | Manage promo codes and analyze ticket sales |
+| Administrator | Manage database access, staff and system configuration |
 
-BR5. A customer can make multiple bookings.
+Customers purchase tickets online or through box offices.
 
-BR6. Each booking belongs to one customer.
+## 3. Business Rules
 
-BR7. A seat cannot be booked twice for the same performance.
+### BR1 — Seat Availability
 
-BR8. Each ticket is linked to one booking.
+Each seat has exactly one current status per performance.
 
-BR9. Each ticket is valid for one performance and one seat.
+The possible statuses are AVAILABLE, HELD, SOLD and BLOCKED.
 
-BR10. A ticket can only be checked in once.
+A seat cannot be held or sold twice for the same
+performance. The number of remaining seats cannot
+be negative.
 
-BR11. A booking must be confirmed before its tickets can be used.
+### BR2 — Booking Confirmation
 
-BR12. A cancelled booking cannot be used for check-in.
+A booking can be confirmed only when:
 
-# Actors and Operations
+- It contains at least one booking line.
+- Its hold is not older than 10 minutes.
+- Every selected seat is currently HELD by that booking.
 
-The system has four main actors:
+Confirmation changes all selected seats to SOLD.
 
-1. **Customer**
-   - browses available events and performances.
-   - books seats and purchases tickets.
-   - views existing bookings.
-  
-2. **Event Organizer**
-   - Creates and updates events.
-   - schedules performances at venues.
-   - sets ticket prices.
-  
-3. **Venue Manager**
-   - Adds and updates venue information.
-   - Manages seating arrangements.
-   - Marks seats as unavailable when necessary.
+### BR3 — Booking Status and Check-in
 
-4. **Check-in Staff**
-   - Checks ticket validity.
-   - Records ticket check-ins.
-   - Rejects invalid or previously used tickets.
-  
+Valid booking status transitions are:
 
+- HELD to CONFIRMED
+- CONFIRMED to CHECKED_IN
+- HELD to EXPIRED
+- HELD to CANCELLED
+- CONFIRMED to CANCELLED
 
-# S4 — Event Ticketing
+Expired and cancelled bookings release their seats.
 
-# Requirements Document
+Each ticket can be checked in at most once and only
+when its booking is CONFIRMED or CHECKED_IN.
 
-# Project Overview
-A PostgreSQL database for managing event venues,
-performances, seating, ticket bookings, and check-ins.
+The first check-in changes the booking status
+to CHECKED_IN.
 
-# Business Rules
+### BR4 — Historical Ticket Prices
 
-BR1. Each event is created by one organizer.
+Each booking line stores the ticket price at the
+time of booking.
 
-BR2. An event can have multiple performances.
+Changes to performance price lists must not change
+existing booking line prices.
 
-BR3. Each performance takes place at one venue.
+### BR5 — Promo Codes
 
-BR4. Each venue contains multiple seats.
+A promo code can only be redeemed within its
+validity period.
 
-BR5. A customer can make multiple bookings.
+The number of redemption records must not exceed
+the maximum number of allowed redemptions.
 
-BR6. Each booking belongs to one customer.
+Each booking can use at most one promo code.
 
-BR7. A seat cannot be booked twice for the same performance.
+### BR6 — Seat Status History
 
-BR8. Each ticket is linked to one booking.
+Every seat status change must be recorded in the
+seat status history.
 
-BR9. Each ticket is valid for one performance and one seat.
+The current status must match the latest history
+record for that seat and performance.
 
-BR10. A ticket can only be checked in once.
+The performance's seats_remaining value must equal
+the number of AVAILABLE seats.
 
-BR11. A booking must be confirmed before its tickets can be used.
+### BR7 — Moving a Booking
 
-BR12. A cancelled booking cannot be used for check-in.
+A confirmed booking can be moved to another
+performance of the same event.
 
-# Actors and Operations
+Each replacement seat must belong to the same
+ticket category as the original seat.
 
-The system has four main actors:
+All new seats become SOLD and all old seats
+become AVAILABLE.
 
-1. **Customer**
-   - browses available events and performances.
-   - books seats and purchases tickets.
-   - views existing bookings.
-  
-2. **Event Organizer**
-   - Creates and updates events.
-   - schedules performances at venues.
-   - sets ticket prices.
-  
-3. **Venue Manager**
-   - Adds and updates venue information.
-   - Manages seating arrangements.
-   - Marks seats as unavailable when necessary.
+The operation must be atomic, and existing
+booking line prices must remain unchanged.
 
-4. **Check-in Staff**
-   - Checks ticket validity.
-   - Records ticket check-ins.
-   - Rejects invalid or previously used tickets.
+### BR8 — Refunds
 
-# Assumptions
+A booking can receive multiple partial refunds.
 
+The total refunded amount must never exceed
+the total amount paid.
 
-#### Data Access
+### BR9 — Booking Total and Payments
 
-| Actor | Data Read | Data Created or Updated |
-|---|---|---|
-| Customer | Events, performances, seats, ticket prices, own bookings | Bookings, tickets, payment records |
-| Event Organizer | Venues, events, performances | Events, performances, ticket prices |
-| Venue Manager | Venues, seats, seating arrangements | Venue details, seat availability |
-| Check-in Staff | Tickets, booking status, check-in records | Check-in records |
+The booking total is calculated as:
 
+Subtotal = Sum of booking line prices
 
-1. Customers must have an account before making bookings.
-2. Each venue has a fixed seating arrangement.
-3. Ticket prices are set by the event organizer.
-4. A booking can contain multiple tickets for the same performance.
-5. Only confirmed bookings produce valid tickets.
-6. Each ticket has a unique identifier for check-in.
-7. Cancelled bookings cannot be used to enter events.
-8. Payments are recorded in the database, but payment processing is handled by an external service.
+Service fee = Number of tickets * 10.00 TRY
 
+Taxable amount = Subtotal - Promo discount + Service fee
 
+VAT = Taxable amount * 0.20
 
+Booking total = Taxable amount + VAT
 
-# Example Operations
+The sum of payments must not exceed the booking total.
 
-# Successful Booking
-1. A customer selects a performance.
-2. The customer chooses two available seats.
-3. The system checks that both seats are available.
-4. The customer completes payment.
-5. The booking is confirmed and two tickets are created.
+### BR10 — Deletion Rules
 
-# Rejected Booking
-1. A customer selects a performance.
-2. The customer chooses a seat that is already booked.
-3. The system detects that the seat is unavailable.
-4. The booking is rejected.
-5. No new ticket is created.
+Referenced venues, halls, seats, events, customers
+and promo codes cannot be deleted.
 
+Deleting a performance without bookings must also
+delete its price list, seat statuses and seat history.
 
-# Database Invariants
+### BR11 — Audit Logging
 
-1. Every customer must have a unique customer ID.
-2. Every event must belong to an existing organizer.
-3. Every performance must belong to an existing event and venue.
-4. A seat can only have one active ticket per performance.
-5. Every ticket must belong to an existing booking.
-6. Every ticket must reference a valid performance and seat.
-7. A ticket cannot be checked in more than once.
-8. Cancelled bookings cannot have valid check-ins.
+Changes to performance price-list prices and
+organizer contract terms must be recorded in an
+audit log.
 
+The audit log records:
 
+- Old value
+- New value
+- Database user
+- Time of change
 
-# Assumptions
+### BR12 — Confidential Information
 
+Organizer commission rates and contract fees
+are confidential.
 
-1. Customers must have an account before making bookings.
-2. Each venue has a fixed seating arrangement.
-3. Ticket prices are set by the event organizer.
-4. A booking can contain multiple tickets for the same performance.
-5. Only confirmed bookings produce valid tickets.
-6. Each ticket has a unique identifier for check-in.
-7. Cancelled bookings cannot be used to enter events.
-8. Payments are recorded in the database, but payment processing is handled by an external service.
+Only finance officers and administrators are
+allowed to read these values under the scenario's
+business access rules.
 
+Other operational roles use the organizer
+directory view, which excludes these columns.
 
+## 4. Additional Design Assumptions
 
+- All monetary amounts are stored in TRY.
+- Each venue contains one or more halls.
+- Each hall contains sections.
+- Each section belongs to one ticket category.
+- Seats are identified within their section by
+  row and seat number.
+- The ticket categories are VIP, CAT1, CAT2 and CAT3.
+- Each event belongs to one organizer.
+- Events are concerts, theatre plays or film screenings.
+- Each performance takes place in one hall.
+- Each performance has a price for every ticket
+  category used in its hall.
+- Each booking belongs to one customer and
+  one performance.
+- Each booking line represents one ticket for one seat.
+- Payments can be made by card, cash or gift voucher.
+- Staff work at a venue or at the head office.
+- Staff supervision is represented by a recursive
+  relationship.
+- Ushers are assigned to performance sections.
+- Monetary calculations are rounded to two decimal places.
 
-# Example Operations
+## 5. Successful Operation
 
-# Successful Booking
-1. A customer selects a performance.
-2. The customer chooses two available seats.
-3. The system checks that both seats are available.
-4. The customer completes payment.
-5. The booking is confirmed and two tickets are created.
+A customer selects two available seats for a concert.
 
-# Rejected Booking
-1. A customer selects a performance.
-2. The customer chooses a seat that is already booked.
-3. The system detects that the seat is unavailable.
-4. The booking is rejected.
-5. No new ticket is created.
+The system creates a booking and holds both seats.
 
+The ticket prices are copied from the performance's
+price list.
 
-# Database Invariants
+The booking total is calculated using the applicable
+discount, service fees and VAT.
 
-1. Every customer must have a unique customer ID.
-2. Every event must belong to an existing organizer.
-3. Every performance must belong to an existing event and venue.
-4. A seat can only have one active ticket per performance.
-5. Every ticket must belong to an existing booking.
-6. Every ticket must reference a valid performance and seat.
-7. A ticket cannot be checked in more than once.
-8. Cancelled bookings cannot have valid check-ins.
+The booking is confirmed within 10 minutes,
+and both seats become SOLD.
 
+The payment and seat status changes are recorded.
+
+## 6. Rejected Operation
+
+A customer attempts to hold a seat that is already
+SOLD to another booking.
+
+The database rejects the operation.
+
+No conflicting booking line or seat status change
+is created.
+
+## 7. Database Invariants
+
+- Every performance seat has exactly one current status.
+- Remaining seat counts are never negative.
+- Current seat statuses agree with seat status history.
+- Booking totals agree with their booking lines,
+  discounts, service fees and VAT.
+- Total payments never exceed the booking total.
+- Total refunds never exceed total payments.
+- Promo code redemption limits are respected.
+- Each ticket can be checked in at most once.
+- Historical ticket prices remain unchanged when
+  price lists are updated.
+
+## 8. Design Revision
+
+This document updates the initial M1 requirements
+to match the official S4 Ladin Tickets scenario catalog.
+
+The original M1 submission remains preserved
+under the m1 Git tag.
+
+The revised requirements will be used for M2
+and the final database implementation.
