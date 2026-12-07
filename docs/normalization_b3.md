@@ -1,213 +1,295 @@
 
-# B3 — Third Normal Form and BCNF
+# B3 — 3NF but Not BCNF
 
-## 1. Introduction
+## 1. Original Relation
 
-This exercise demonstrates a relation that satisfies
-Third Normal Form (3NF) but violates Boyce-Codd Normal
-Form (BCNF).
+usher_assignment(
+    performance_code,
+    section_code,
+    usher_id
+)
 
-The example is based on staff assignments in the
-Event Ticketing scenario.
+The official scenario provides two conditions:
 
-## 2. Original Relation
+- For a given performance and section,
+  there is exactly one usher.
+- Each usher always works in the same section.
 
-StaffAssignment(performance_id, venue_id, staff_id)
+## 2. Functional Dependencies
 
-### Assumptions
+FD1:
+(performance_code, section_code) -> usher_id
 
-- Each staff member in this example is assigned to
-  exactly one venue.
-- For each performance and venue combination, there
-  is at most one designated staff member.
-- A staff member may be assigned to multiple performances.
-- This is a separate normalization example with its
-  own assumptions, not the complete staff assignment model.
+FD2:
+usher_id -> section_code
 
-### Sample Data
+For simplicity, the following abbreviations
+are used:
 
-| performance_id | venue_id | staff_id |
-|---|---|---|
-| 201 | 401 | 501 |
-| 202 | 401 | 501 |
-| 203 | 402 | 502 |
-| 204 | 402 | 503 |
+P = performance_code
+S = section_code
+U = usher_id
 
-## 3. Functional Dependencies
+Therefore:
 
-FD1: (performance_id, venue_id) -> staff_id
+PS -> U
+U -> S
 
-FD2: staff_id -> venue_id
+## 3. Candidate Keys
 
-These are the functional dependencies assumed for
-this separate example.
+### Candidate Key 1
 
-## 4. Candidate Keys
+(performance_code, section_code)
 
-### Key 1
+Attribute closure:
 
-(performance_id, venue_id)
+(PS)+ = {P, S, U}
 
-Closure:
+Using FD1, performance_code and section_code
+determine usher_id.
 
-(performance_id, venue_id)+
-= {performance_id, venue_id, staff_id}
+Therefore, PS is a candidate key.
 
-Neither attribute alone determines all attributes.
+### Candidate Key 2
 
-Therefore, this is a minimal candidate key.
+(performance_code, usher_id)
 
-### Key 2
+Attribute closure:
 
-(performance_id, staff_id)
+(PU)+ = {P, U, S}
 
-Closure:
+Using FD2, usher_id determines section_code.
 
-(performance_id, staff_id)+
-= {performance_id, staff_id, venue_id}
+Therefore, PU is also a candidate key.
 
-The venue_id is obtained through FD2.
+Neither key contains unnecessary attributes.
 
-Neither attribute alone determines all attributes.
+The two candidate keys are:
 
-Therefore, this is also a minimal candidate key.
+- (performance_code, section_code)
+- (performance_code, usher_id)
 
-### All Candidate Keys
-
-- (performance_id, venue_id)
-- (performance_id, staff_id)
-
-Every candidate key must contain performance_id
-because it cannot be derived from the other attributes.
-
-Adding either venue_id or staff_id produces a
-minimal superkey.
-
-All three attributes are prime attributes because
-each belongs to at least one candidate key.
-
-## 5. Third Normal Form (3NF)
-
-A relation satisfies 3NF if, for every non-trivial
-functional dependency, either:
-
-- The determinant is a superkey, or
-- The dependent attribute is a prime attribute.
-
-FD1 satisfies 3NF because its determinant is a
+All three attributes are prime attributes
+because each belongs to at least one
 candidate key.
 
-FD2 satisfies 3NF because venue_id is a prime
-attribute, even though staff_id is not a superkey.
+## 4. Third Normal Form (3NF)
 
-Therefore, StaffAssignment satisfies 3NF.
+A relation satisfies 3NF if, for every
+non-trivial functional dependency X -> A:
 
-## 6. BCNF Violation
+- X is a superkey, or
+- A is a prime attribute.
 
-BCNF requires every determinant of a non-trivial
-functional dependency to be a superkey.
+### Checking FD1
 
-The violating dependency is:
+(performance_code, section_code) -> usher_id
 
-staff_id -> venue_id
+The determinant is a candidate key.
 
-The closure of staff_id is:
+Therefore, FD1 satisfies 3NF.
 
-staff_id+ = {staff_id, venue_id}
+### Checking FD2
 
-This closure does not contain performance_id.
+usher_id -> section_code
 
-Therefore, staff_id is not a superkey, and the
-relation violates BCNF.
+usher_id is not a superkey because it
+does not determine performance_code.
 
-## 7. BCNF Decomposition
+However, section_code is a prime attribute.
 
-The original relation is decomposed into two relations.
+Therefore, FD2 also satisfies 3NF.
 
-### StaffVenue
+Conclusion:
 
-- staff_id (PK)
-- venue_id
+The original relation is in 3NF.
+
+## 5. Boyce-Codd Normal Form (BCNF)
+
+A relation satisfies BCNF if, for every
+non-trivial functional dependency X -> Y,
+X is a superkey.
+
+FD1 satisfies BCNF because its determinant
+is a candidate key.
+
+However, FD2 violates BCNF:
+
+usher_id -> section_code
+
+usher_id is not a superkey.
+
+Its closure is:
+
+U+ = {U, S}
+
+It cannot determine performance_code.
+
+Conclusion:
+
+The original relation is in 3NF
+but not in BCNF.
+
+## 6. BCNF Decomposition
+
+To remove the BCNF violation, decompose
+the original relation into two relations.
+
+### UsherSection
+
+usher_section(
+    usher_id,
+    section_code
+)
+
+Primary key:
+usher_id
 
 Functional dependency:
 
-staff_id -> venue_id
+usher_id -> section_code
 
-### PerformanceStaff
+The determinant is a candidate key.
 
-- performance_id (PK)
-- staff_id (PK, FK)
+Therefore, this relation satisfies BCNF.
 
-Composite primary key:
+### PerformanceUsher
 
-(performance_id, staff_id)
+performance_usher(
+    performance_code,
+    usher_id
+)
 
-StaffVenue satisfies BCNF because staff_id is its key.
+Primary key:
+(performance_code, usher_id)
 
-PerformanceStaff satisfies BCNF because it has no
-non-trivial functional dependencies with a determinant
-that is not a superkey.
+usher_id is also a foreign key referencing
+usher_section.
 
-Therefore, both resulting relations satisfy BCNF.
+There are no non-trivial functional
+dependencies with non-superkey determinants.
 
-## 8. Lossless Join
+Therefore, this relation satisfies BCNF.
 
-The common attribute between the two relations is
-staff_id.
+## 7. Lossless Join
 
-staff_id determines all attributes in StaffVenue.
+The two decomposed relations share usher_id.
 
-Therefore, the decomposition satisfies the lossless
-join condition.
+usher_id is the primary key of usher_section.
 
-The original relation can be reconstructed by joining
-StaffVenue and PerformanceStaff using staff_id.
+Therefore, the common attribute determines
+all attributes of one decomposed relation.
 
-## 9. Dependency Preservation
+This proves that the decomposition is lossless.
 
-FD2 is preserved directly in StaffVenue:
+The original relation can be reconstructed
+using:
 
-staff_id -> venue_id
+SELECT
+    p.performance_code,
+    s.section_code,
+    p.usher_id
+FROM performance_usher p
+JOIN usher_section s
+    ON p.usher_id = s.usher_id;
 
-However, FD1 is not directly preserved:
+## 8. Dependency Preservation
 
-(performance_id, venue_id) -> staff_id
+FD2 is preserved directly in usher_section:
 
-The attributes of FD1 are distributed across the
-two resulting relations.
+usher_id -> section_code
 
-The dependency cannot be enforced using only the
-primary keys of the decomposed tables.
+However, FD1 is not preserved directly:
 
-## 10. Enforcing the Lost Dependency
+(performance_code, section_code) -> usher_id
 
-A PostgreSQL trigger could check the joined relations
-before accepting a staff assignment.
+The attributes required to enforce FD1
+are distributed across both relations.
 
-The trigger would reject an assignment if another
-staff member is already assigned to the same
-performance and venue.
+For example:
 
-Changes to staff venue assignments must also be checked.
+### usher_section
 
-Concurrent changes must be controlled using appropriate
-transaction isolation or locking to prevent two
-conflicting assignments from being accepted.
+| usher_id | section_code |
+|---|---|
+| U01 | SEC1 |
+| U02 | SEC1 |
 
-This would preserve the original business constraint
-across the decomposed relations.
+### performance_usher
+
+| performance_code | usher_id |
+|---|---|
+| P01 | U01 |
+| P01 | U02 |
+
+Both tables satisfy their individual
+primary key constraints.
+
+However, joining them produces:
+
+| performance_code | section_code | usher_id |
+|---|---|---|
+| P01 | SEC1 | U01 |
+| P01 | SEC1 | U02 |
+
+This violates FD1 because two ushers
+are assigned to the same performance
+and section.
+
+Therefore, the BCNF decomposition is
+lossless but not dependency preserving.
+
+An additional cross-table constraint
+or trigger would be needed to enforce FD1.
+
+## 9. Comparison
+
+| Property | Original Relation | Decomposed Relations |
+|---|---|---|
+| 3NF | Yes | Yes |
+| BCNF | No | Yes |
+| Dependency preservation | Yes | No |
+| Lossless decomposition | Not applicable | Yes |
+
+## 10. Relationship to the Actual Database
+
+This normalization exercise uses the
+specific functional dependencies supplied
+in the B3 scenario.
+
+The actual Ladin Tickets database uses
+the following usher assignment structure:
+
+usher_assignment(
+    staff_id,
+    performance_id,
+    section_id
+)
+
+Primary key:
+(staff_id, performance_id)
+
+This design allows staff members to work
+in different sections during different
+performances.
+
+The fixed-section dependency used in
+the B3 exercise is not imposed on the
+actual database.
 
 ## 11. Conclusion
 
-The original relation satisfies 3NF because all its
-attributes are prime attributes.
+The original usher_assignment relation
+has two candidate keys.
 
-However, it violates BCNF because staff_id determines
-venue_id without being a superkey.
+It satisfies 3NF because every attribute
+is prime.
 
-The decomposition is lossless and produces two
-BCNF relations, but one functional dependency is
-not directly preserved.
+It violates BCNF because usher_id determines
+section_code without being a superkey.
 
-Additional database enforcement is required to
-maintain that dependency.
+The BCNF decomposition removes this
+violation and is lossless.
+
+However, it does not preserve every
+original functional dependency.
