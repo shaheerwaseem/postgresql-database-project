@@ -1,334 +1,383 @@
 
-# B2 — Legacy Export Normalization
+# B2 — Normalization of Legacy Sales
 
-## 1. Introduction
+## 1. Original Relation (UNF)
 
-This document demonstrates the normalization of a legacy
-Event Ticketing export from unnormalized form to BCNF.
+Before the new system, box-office sales were
+stored in a single spreadsheet.
 
-The sample data and functional dependencies are based on
-the assumptions of the S4 Event Ticketing database design.
+legacy_sales(
+    order_no,
+    order_date,
+    customer_email,
+    customer_name,
+    customer_city,
+    performance_code,
+    performance_start,
+    event_code,
+    event_title,
+    organizer_name,
+    hall_code,
+    venue_city,
+    seats,
+    category_code,
+    list_price,
+    paid_price
+)
 
-## 2. Unnormalized Form (UNF)
-
-The legacy system stores booking information together with
-customer, event, performance, venue and ticket information.
-
-A single booking may contain multiple seats and ticket prices.
+The seats attribute contains multiple values.
 
 Example:
 
-| Booking ID | Customer ID | Customer Name | Performance ID | Event ID | Event Title | Venue ID | Venue Name | Seats | Prices |
-|---|---|---|---|---|---|---|---|---|---|
-| 101 | 1 | Ali | 201 | 301 | Music Festival | 401 | Main Hall | A1, A2 | 500, 500 |
-| 102 | 2 | Sara | 201 | 301 | Music Festival | 401 | Main Hall | A3 | 500 |
-| 103 | 1 | Ali | 202 | 302 | Comedy Night | 402 | City Theatre | B1, B2 | 300, 350 |
+"PAR-C12, PAR-C13, PAR-C14"
 
-The Seats and Prices columns contain repeating groups.
-Therefore, the relation is not in First Normal Form.
+This violates First Normal Form because
+the attribute contains non-atomic values.
 
-## 3. First Normal Form (1NF)
+## 2. First Normal Form (1NF)
 
-Repeating groups are removed by creating one row for each
-seat in a booking.
+Replace the seats attribute with seat_code.
 
-| Booking ID | Seat Number | Customer ID | Customer Name | Performance ID | Event ID | Event Title | Venue ID | Venue Name | Price |
-|---|---|---|---|---|---|---|---|---|---|
-| 101 | A1 | 1 | Ali | 201 | 301 | Music Festival | 401 | Main Hall | 500 |
-| 101 | A2 | 1 | Ali | 201 | 301 | Music Festival | 401 | Main Hall | 500 |
-| 102 | A3 | 2 | Sara | 201 | 301 | Music Festival | 401 | Main Hall | 500 |
-| 103 | B1 | 1 | Ali | 202 | 302 | Comedy Night | 402 | City Theatre | 300 |
-| 103 | B2 | 1 | Ali | 202 | 302 | Comedy Night | 402 | City Theatre | 350 |
+Each row now represents one seat in an order.
 
-All attributes now contain atomic values.
+Example:
 
-### Assumptions
+| order_no | seat_code | category_code | list_price | paid_price |
+|---|---|---|---|---|
+| 1001 | PAR-C12 | CAT1 | 500 | 450 |
+| 1001 | PAR-C13 | CAT1 | 500 | 450 |
+| 1001 | PAR-C14 | CAT1 | 500 | 450 |
 
-- Each booking belongs to one customer and one performance.
-- Each performance belongs to one event and one venue.
-- Seat numbers are unique within a venue.
-- A seat appears at most once within the same booking.
-- The ticket price is determined by the booking and seat.
-- Customer, event and venue names are not assumed to be unique.
+All other attributes remain in the relation.
 
-## 4. Functional Dependencies
+### Candidate Key
 
-FD1: booking_id -> customer_id, performance_id
+(order_no, seat_code)
 
-FD2: customer_id -> customer_name
+order_no alone is not unique because an order
+can contain multiple seats.
 
-FD3: performance_id -> event_id, venue_id
+seat_code alone is not unique because a seat
+can appear in multiple orders.
 
-FD4: event_id -> event_title
+The legacy system also retains cancelled orders.
+Therefore, performance_code and seat_code
+do not necessarily identify a unique row.
 
-FD5: venue_id -> venue_name
+The combination of order_no and seat_code
+determines every attribute in the relation.
 
-FD6: (booking_id, seat_number) -> price
+Neither attribute can be removed from the key.
 
-## 5. Candidate Keys and Attribute Closure
+## 3. Functional Dependencies
 
-Candidate key:
+The functional dependencies provided in
+the official scenario are:
 
-(booking_id, seat_number)
+FD1:
+order_no -> order_date, customer_email,
+performance_code
 
-### Closure of booking_id
+FD2:
+customer_email -> customer_name, customer_city
 
-booking_id+
-= {booking_id, customer_id, customer_name,
-   performance_id, event_id, event_title,
-   venue_id, venue_name}
+FD3:
+performance_code -> performance_start,
+event_code, hall_code
 
-The closure does not contain seat_number or price.
+FD4:
+event_code -> event_title, organizer_name
 
-Therefore, booking_id alone is not a candidate key.
+FD5:
+hall_code -> venue_city
 
-### Closure of seat_number
+FD6:
+category_code -> list_price
 
-seat_number+ = {seat_number}
+FD7:
+(order_no, seat_code) -> category_code, paid_price
 
-Therefore, seat_number alone is not a candidate key.
+## 4. Second Normal Form (2NF)
 
-### Closure of the composite key
+A relation is in 2NF when it is in 1NF
+and every non-prime attribute is fully
+dependent on the entire candidate key.
 
-(booking_id, seat_number)+
-= {booking_id, seat_number, customer_id,
-   customer_name, performance_id, event_id,
-   event_title, venue_id, venue_name, price}
+The original 1NF relation contains partial
+dependencies because order information depends
+only on order_no.
 
-The closure contains every attribute in the relation.
+To remove these dependencies, decompose
+the relation into two tables.
 
-Neither booking_id nor seat_number appears on the
-right-hand side of the stated functional dependencies.
-Therefore, every candidate key must contain both attributes.
+### LegacyOrder
 
-Removing either attribute prevents the closure from
-containing all attributes.
-
-The only candidate key is therefore:
-
-(booking_id, seat_number)
-
-## 6. Second Normal Form (2NF)
-
-The 1NF relation contains partial dependencies because
-booking_id determines several non-key attributes without
-requiring seat_number.
-
-Violating dependency:
-
-booking_id -> customer_id, performance_id
-
-Through transitive dependencies, booking_id also determines
-customer_name, event_id, event_title, venue_id and venue_name.
-
-To remove these partial dependencies, the relation is
-decomposed into:
-
-### Booking_2NF
-
-- booking_id (PK)
-- customer_id
+- order_no (PK)
+- order_date
+- customer_email
 - customer_name
-- performance_id
-- event_id
+- customer_city
+- performance_code
+- performance_start
+- event_code
 - event_title
-- venue_id
-- venue_name
+- organizer_name
+- hall_code
+- venue_city
 
-### Ticket_2NF
+### LegacyOrderLine
 
-- booking_id (PK, FK)
-- seat_number (PK)
-- price
+- order_no (PK, FK)
+- seat_code (PK)
+- category_code
+- list_price
+- paid_price
 
-The ticket price depends on the complete composite key.
+Primary key:
+(order_no, seat_code)
 
 The partial dependencies have been removed.
-Both relations satisfy 2NF.
 
-## 7. Third Normal Form (3NF)
+However, transitive dependencies still exist.
 
-Booking_2NF still contains transitive dependencies.
+For example:
 
-Violating dependencies:
+order_no -> customer_email -> customer_name
 
-- customer_id -> customer_name
-- performance_id -> event_id, venue_id
-- event_id -> event_title
-- venue_id -> venue_name
+order_no -> performance_code -> event_code
 
-These dependencies are removed by creating separate
-relations for customers, performances, events and venues.
+category_code -> list_price
 
-### Customer
+Therefore, further decomposition is required.
 
-- customer_id (PK)
+## 5. Third Normal Form (3NF)
+
+A relation is in 3NF if, for every non-trivial
+functional dependency X -> A, either X is a
+superkey or A is a prime attribute.
+
+The transitive dependencies are removed by
+creating the following seven relations.
+
+### LegacyCustomer
+
+- customer_email (PK)
 - customer_name
+- customer_city
 
-### Event
+### LegacyEvent
 
-- event_id (PK)
+- event_code (PK)
 - event_title
+- organizer_name
 
-### Venue
+### LegacyHall
 
-- venue_id (PK)
-- venue_name
+- hall_code (PK)
+- venue_city
 
-### Performance
+### LegacyPerformance
 
-- performance_id (PK)
-- event_id (FK)
-- venue_id (FK)
+- performance_code (PK)
+- performance_start
+- event_code (FK)
+- hall_code (FK)
 
-### Booking
+### LegacyCategory
 
-- booking_id (PK)
-- customer_id (FK)
-- performance_id (FK)
+- category_code (PK)
+- list_price
 
-### Ticket
+### LegacyOrder
 
-- booking_id (PK, FK)
-- seat_number (PK)
-- price
+- order_no (PK)
+- order_date
+- customer_email (FK)
+- performance_code (FK)
 
-Every non-key attribute now depends on the key without
-partial or transitive dependencies.
+### LegacyOrderLine
 
-All six relations satisfy 3NF.
+- order_no (PK, FK)
+- seat_code (PK)
+- category_code (FK)
+- paid_price
 
-## 8. Boyce-Codd Normal Form (BCNF)
+Primary key:
+(order_no, seat_code)
 
-A relation satisfies BCNF when the determinant of every
-non-trivial functional dependency is a superkey.
+Each non-key attribute now depends on the key
+of its own relation.
 
-| Relation | Determinant | Superkey |
+The relations satisfy 3NF and also BCNF
+under the supplied functional dependencies.
+
+## 6. Lossless Decomposition
+
+A decomposition is lossless if joining the
+resulting relations reconstructs the original
+1NF relation without losing information or
+creating additional rows.
+
+The initial 2NF decomposition is lossless
+because order_no is the common attribute
+and is the key of LegacyOrder.
+
+The remaining decompositions are also lossless
+because each extracted relation is joined
+using its determining key:
+
+- customer_email identifies LegacyCustomer.
+- performance_code identifies LegacyPerformance.
+- event_code identifies LegacyEvent.
+- hall_code identifies LegacyHall.
+- category_code identifies LegacyCategory.
+
+The original relation can be reconstructed
+using the following joins:
+
+SELECT
+    o.order_no,
+    o.order_date,
+    c.customer_email,
+    c.customer_name,
+    c.customer_city,
+    p.performance_code,
+    p.performance_start,
+    e.event_code,
+    e.event_title,
+    e.organizer_name,
+    h.hall_code,
+    h.venue_city,
+    ol.seat_code,
+    cat.category_code,
+    cat.list_price,
+    ol.paid_price
+FROM legacy_order_line ol
+JOIN legacy_order o
+    ON ol.order_no = o.order_no
+JOIN legacy_customer c
+    ON o.customer_email = c.customer_email
+JOIN legacy_performance p
+    ON o.performance_code = p.performance_code
+JOIN legacy_event e
+    ON p.event_code = e.event_code
+JOIN legacy_hall h
+    ON p.hall_code = h.hall_code
+JOIN legacy_category cat
+    ON ol.category_code = cat.category_code;
+
+## 7. Dependency Preservation
+
+All original functional dependencies are
+preserved in the decomposed relations.
+
+| Dependency | Relation |
+|---|---|
+| FD1 | LegacyOrder |
+| FD2 | LegacyCustomer |
+| FD3 | LegacyPerformance |
+| FD4 | LegacyEvent |
+| FD5 | LegacyHall |
+| FD6 | LegacyCategory |
+| FD7 | LegacyOrderLine |
+
+Each dependency can be enforced within its
+own relation without joining other tables.
+
+## 8. Anomalies Removed
+
+### Insertion Anomaly
+
+Previously, adding customer or event information
+could require an existing ticket sale.
+
+After normalization, customers and events can
+be inserted independently.
+
+### Update Anomaly
+
+Previously, changing a customer's name or
+a category's list price required updating
+multiple sales rows.
+
+After normalization, the relevant information
+is stored in one relation.
+
+### Deletion Anomaly
+
+Previously, deleting the last order associated
+with an event could remove information about
+that event.
+
+After normalization, event information is
+stored independently from orders.
+
+## 9. Additional Questions
+
+### Why does category_code -> list_price
+### no longer hold in the new system?
+
+In the legacy system, each ticket category
+had one fixed price for the entire season.
+
+In the new system, prices depend on both
+the performance and the ticket category.
+
+For example:
+
+| Performance | Category | Price |
 |---|---|---|
-| Customer | customer_id | Yes |
-| Event | event_id | Yes |
-| Venue | venue_id | Yes |
-| Performance | performance_id | Yes |
-| Booking | booking_id | Yes |
-| Ticket | booking_id, seat_number | Yes |
+| P001 | VIP | 1000 |
+| P002 | VIP | 1500 |
 
-Under the stated functional dependencies, all six
-relations already satisfy BCNF after the 3NF decomposition.
+The same category can have different prices
+for different performances.
 
-No additional decomposition is required.
+The new functional dependency is:
 
-## 9. Lossless Join
+(performance_id, category_id) -> price
 
-The decomposition is lossless because each decomposition
-step shares attributes that determine one of the resulting
-relations.
+This is implemented using the price_list table.
 
-The 2NF decomposition shares booking_id, which determines
-all attributes in Booking_2NF.
+### Why must paid_price be stored on each ticket?
 
-The 3NF decomposition separates customer, event and venue
-information using their respective identifiers.
+BR4 requires historical ticket prices to remain
+unchanged when performance price lists change.
 
-Performance information is separated using performance_id.
+BR5 allows bookings to receive promo discounts.
 
-Each shared identifier is a key in its corresponding
-relation.
+Therefore, the current list price alone cannot
+reconstruct the historical price or discount
+applied to a booking.
 
-The original 1NF relation can be reconstructed by joining:
+For example, a ticket originally priced at
+500 TRY may later have a list price of 650 TRY.
 
-- Ticket with Booking using booking_id.
-- Booking with Customer using customer_id.
-- Booking with Performance using performance_id.
-- Performance with Event using event_id.
-- Performance with Venue using venue_id.
+The original booking must retain its historical
+pricing information.
 
-These joins reconstruct the original rows without
-introducing spurious combinations under the stated
-dependencies.
+In the new schema, booking_line.ticket_price
+stores the original ticket price.
 
-## 10. Dependency Preservation
+The applied promo discount is stored separately
+in booking.discount_amount, preserving the
+booking's historical discount.
 
-| Functional Dependency | Preserved In |
-|---|---|
-| booking_id -> customer_id, performance_id | Booking |
-| customer_id -> customer_name | Customer |
-| performance_id -> event_id, venue_id | Performance |
-| event_id -> event_title | Event |
-| venue_id -> venue_name | Venue |
-| booking_id, seat_number -> price | Ticket |
+Together, these values allow the historical
+booking total to be reconstructed without
+using current prices or promo terms.
 
-All stated functional dependencies are preserved within
-individual relations.
+## 10. Conclusion
 
-No joins are required to enforce these dependencies.
+The original legacy relation was decomposed
+from UNF into 1NF, 2NF and finally 3NF.
 
-## 11. SQL Verification
+The resulting seven relations preserve all
+supplied functional dependencies.
 
-The PostgreSQL verification script is located at:
+The decomposition is lossless and removes
+insertion, update and deletion anomalies.
 
-../sql/b2_verification.sql
-
-The script compares the original 1NF sample with the
-reconstructed relation using EXCEPT ALL in both directions.
-
-Expected results:
-
-- Original minus reconstructed: 0 rows.
-- Reconstructed minus original: 0 rows.
-
-Both results must be empty to confirm that the sample
-data has been reconstructed correctly.
-
-## 12. Benefits of Normalization
-
-Normalization prevents several data anomalies:
-
-- Update anomaly: Customer names can be updated in one place.
-- Insertion anomaly: Events and venues can be created
-  without requiring a booking.
-- Deletion anomaly: Deleting the last ticket of an event
-  does not require deleting the event information.
-
-## 13. Scope and Limitations
-
-This exercise uses an independently constructed legacy
-export based on the Event Ticketing scenario.
-
-The separate scenario catalog and its additional B2
-question were not available when preparing this example.
-
-The normalized relations represent the legacy export only,
-rather than the complete Event Ticketing database schema.
-
-## 14. Conclusion
-
-The legacy export was converted into 1NF, 2NF, 3NF and BCNF.
-
-The resulting decomposition is theoretically lossless and
-dependency-preserving under the stated assumptions.
-
-SQL verification is used to confirm reconstruction of the
-sample data.
-
-
-
-## 15. Actual Verification Results
-
-The verification script was executed successfully
-using PostgreSQL 18 and pgAdmin 4 on November 28, 2026.
-
-| Test | Result |
-|---|---|
-| Original row count | 5 |
-| Reconstructed row count | 5 |
-| Original minus reconstructed | 0 rows |
-| Reconstructed minus original | 0 rows |
-| Overall verification | PASS |
-
-Both EXCEPT ALL comparisons were empty, confirming
-that the normalized relations reconstructed the
-original sample without missing or additional rows.
-
-The SQL script uses temporary tables and a rollback
-to avoid modifying the permanent project database.
-
+This exercise represents the legacy system.
+The actual Ladin Tickets database uses the
+revised 22-table design.
