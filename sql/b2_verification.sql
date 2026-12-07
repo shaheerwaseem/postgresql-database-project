@@ -1,144 +1,238 @@
 
+-- B2: Legacy sales normalization verification
+-- S4 Event Ticketing - Ladin Tickets
+
 BEGIN;
 
--- Original flattened 1NF data
+-- 1. Original relation in 1NF
 
-CREATE TEMP TABLE b2_legacy (
-    booking_id INT,
-    seat_number VARCHAR(10),
-    customer_id INT,
-    customer_name VARCHAR(100),
-    performance_id INT,
-    event_id INT,
-    event_title VARCHAR(100),
-    venue_id INT,
-    venue_name VARCHAR(100),
-    price NUMERIC(10,2),
-    PRIMARY KEY (booking_id, seat_number)
+CREATE TEMP TABLE legacy_sales (
+    order_no INT,
+    order_date DATE,
+    customer_email TEXT,
+    customer_name TEXT,
+    customer_city TEXT,
+    performance_code TEXT,
+    performance_start TIMESTAMP,
+    event_code TEXT,
+    event_title TEXT,
+    organizer_name TEXT,
+    hall_code TEXT,
+    venue_city TEXT,
+    seat_code TEXT,
+    category_code TEXT,
+    list_price NUMERIC(10,2),
+    paid_price NUMERIC(10,2),
+    PRIMARY KEY (order_no, seat_code)
 );
 
-INSERT INTO b2_legacy VALUES
-(101, 'A1', 1, 'Ali', 201, 301, 'Music Festival', 401, 'Main Hall', 500),
-(101, 'A2', 1, 'Ali', 201, 301, 'Music Festival', 401, 'Main Hall', 500),
-(102, 'A3', 2, 'Sara', 201, 301, 'Music Festival', 401, 'Main Hall', 500),
-(103, 'B1', 1, 'Ali', 202, 302, 'Comedy Night', 402, 'City Theatre', 300),
-(103, 'B2', 1, 'Ali', 202, 302, 'Comedy Night', 402, 'City Theatre', 350);
+-- 2. Sample legacy records
 
--- Normalized BCNF tables
-
-CREATE TEMP TABLE b2_customer (
-    customer_id INT PRIMARY KEY,
-    customer_name VARCHAR(100) NOT NULL
+INSERT INTO legacy_sales VALUES
+(
+    1001, '2026-03-01',
+    'ali@example.com', 'Ali Yilmaz', 'Istanbul',
+    'P001', '2026-03-20 19:00:00',
+    'E001', 'Spring Concert', 'Ladin Music',
+    'H001', 'Istanbul',
+    'PAR-C12', 'CAT1', 500, 450
+),
+(
+    1001, '2026-03-01',
+    'ali@example.com', 'Ali Yilmaz', 'Istanbul',
+    'P001', '2026-03-20 19:00:00',
+    'E001', 'Spring Concert', 'Ladin Music',
+    'H001', 'Istanbul',
+    'PAR-C13', 'CAT1', 500, 450
+),
+(
+    1002, '2026-03-02',
+    'ayse@example.com', 'Ayse Kaya', 'Ankara',
+    'P001', '2026-03-20 19:00:00',
+    'E001', 'Spring Concert', 'Ladin Music',
+    'H001', 'Istanbul',
+    'PAR-C12', 'CAT1', 500, 500
+),
+(
+    1003, '2026-04-05',
+    'mehmet@example.com', 'Mehmet Demir', 'Izmir',
+    'P002', '2026-04-25 20:00:00',
+    'E002', 'Evening Theatre', 'Ladin Theatre',
+    'H002', 'Ankara',
+    'BAL-A01', 'CAT2', 350, 350
+),
+(
+    1003, '2026-04-05',
+    'mehmet@example.com', 'Mehmet Demir', 'Izmir',
+    'P002', '2026-04-25 20:00:00',
+    'E002', 'Evening Theatre', 'Ladin Theatre',
+    'H002', 'Ankara',
+    'BAL-A02', 'CAT2', 350, 350
 );
 
-CREATE TEMP TABLE b2_event (
-    event_id INT PRIMARY KEY,
-    event_title VARCHAR(100) NOT NULL
+-- 3. Create normalized relations
+
+CREATE TEMP TABLE legacy_customer (
+    customer_email TEXT PRIMARY KEY,
+    customer_name TEXT,
+    customer_city TEXT
 );
 
-CREATE TEMP TABLE b2_venue (
-    venue_id INT PRIMARY KEY,
-    venue_name VARCHAR(100) NOT NULL
+CREATE TEMP TABLE legacy_event (
+    event_code TEXT PRIMARY KEY,
+    event_title TEXT,
+    organizer_name TEXT
 );
 
-CREATE TEMP TABLE b2_performance (
-    performance_id INT PRIMARY KEY,
-    event_id INT NOT NULL REFERENCES b2_event(event_id),
-    venue_id INT NOT NULL REFERENCES b2_venue(venue_id)
+CREATE TEMP TABLE legacy_hall (
+    hall_code TEXT PRIMARY KEY,
+    venue_city TEXT
 );
 
-CREATE TEMP TABLE b2_booking (
-    booking_id INT PRIMARY KEY,
-    customer_id INT NOT NULL REFERENCES b2_customer(customer_id),
-    performance_id INT NOT NULL REFERENCES b2_performance(performance_id)
+CREATE TEMP TABLE legacy_category (
+    category_code TEXT PRIMARY KEY,
+    list_price NUMERIC(10,2)
 );
 
-CREATE TEMP TABLE b2_ticket (
-    booking_id INT REFERENCES b2_booking(booking_id),
-    seat_number VARCHAR(10),
-    price NUMERIC(10,2) NOT NULL,
-    PRIMARY KEY (booking_id, seat_number)
+CREATE TEMP TABLE legacy_performance (
+    performance_code TEXT PRIMARY KEY,
+    performance_start TIMESTAMP,
+    event_code TEXT REFERENCES legacy_event(event_code),
+    hall_code TEXT REFERENCES legacy_hall(hall_code)
 );
 
--- Populate normalized tables from the legacy export
+CREATE TEMP TABLE legacy_order (
+    order_no INT PRIMARY KEY,
+    order_date DATE,
+    customer_email TEXT
+        REFERENCES legacy_customer(customer_email),
+    performance_code TEXT
+        REFERENCES legacy_performance(performance_code)
+);
 
-INSERT INTO b2_customer
-SELECT DISTINCT customer_id, customer_name
-FROM b2_legacy;
+CREATE TEMP TABLE legacy_order_line (
+    order_no INT REFERENCES legacy_order(order_no),
+    seat_code TEXT,
+    category_code TEXT
+        REFERENCES legacy_category(category_code),
+    paid_price NUMERIC(10,2),
+    PRIMARY KEY (order_no, seat_code)
+);
 
-INSERT INTO b2_event
-SELECT DISTINCT event_id, event_title
-FROM b2_legacy;
+-- 4. Populate normalized relations
 
-INSERT INTO b2_venue
-SELECT DISTINCT venue_id, venue_name
-FROM b2_legacy;
+INSERT INTO legacy_customer
+SELECT DISTINCT
+    customer_email,
+    customer_name,
+    customer_city
+FROM legacy_sales;
 
-INSERT INTO b2_performance
-SELECT DISTINCT performance_id, event_id, venue_id
-FROM b2_legacy;
+INSERT INTO legacy_event
+SELECT DISTINCT
+    event_code,
+    event_title,
+    organizer_name
+FROM legacy_sales;
 
-INSERT INTO b2_booking
-SELECT DISTINCT booking_id, customer_id, performance_id
-FROM b2_legacy;
+INSERT INTO legacy_hall
+SELECT DISTINCT
+    hall_code,
+    venue_city
+FROM legacy_sales;
 
-INSERT INTO b2_ticket
-SELECT booking_id, seat_number, price
-FROM b2_legacy;
+INSERT INTO legacy_category
+SELECT DISTINCT
+    category_code,
+    list_price
+FROM legacy_sales;
 
--- Reconstruct the original relation
+INSERT INTO legacy_performance
+SELECT DISTINCT
+    performance_code,
+    performance_start,
+    event_code,
+    hall_code
+FROM legacy_sales;
 
-CREATE TEMP VIEW b2_reconstructed AS
+INSERT INTO legacy_order
+SELECT DISTINCT
+    order_no,
+    order_date,
+    customer_email,
+    performance_code
+FROM legacy_sales;
+
+INSERT INTO legacy_order_line
 SELECT
-    b.booking_id,
-    t.seat_number,
-    c.customer_id,
+    order_no,
+    seat_code,
+    category_code,
+    paid_price
+FROM legacy_sales;
+
+-- 5. Reconstruct the original relation
+
+CREATE TEMP VIEW reconstructed_sales AS
+SELECT
+    o.order_no,
+    o.order_date,
+    c.customer_email,
     c.customer_name,
-    p.performance_id,
-    e.event_id,
+    c.customer_city,
+    p.performance_code,
+    p.performance_start,
+    e.event_code,
     e.event_title,
-    v.venue_id,
-    v.venue_name,
-    t.price
-FROM b2_ticket t
-JOIN b2_booking b ON t.booking_id = b.booking_id
-JOIN b2_customer c ON b.customer_id = c.customer_id
-JOIN b2_performance p ON b.performance_id = p.performance_id
-JOIN b2_event e ON p.event_id = e.event_id
-JOIN b2_venue v ON p.venue_id = v.venue_id;
+    e.organizer_name,
+    h.hall_code,
+    h.venue_city,
+    ol.seat_code,
+    cat.category_code,
+    cat.list_price,
+    ol.paid_price
+FROM legacy_order_line ol
+JOIN legacy_order o
+    ON ol.order_no = o.order_no
+JOIN legacy_customer c
+    ON o.customer_email = c.customer_email
+JOIN legacy_performance p
+    ON o.performance_code = p.performance_code
+JOIN legacy_event e
+    ON p.event_code = e.event_code
+JOIN legacy_hall h
+    ON p.hall_code = h.hall_code
+JOIN legacy_category cat
+    ON ol.category_code = cat.category_code;
 
--- Verification 1: Original minus reconstructed
--- Expected: 0 rows
+-- 6. Verify lossless reconstruction
 
-SELECT * FROM b2_legacy
-EXCEPT ALL
-SELECT * FROM b2_reconstructed;
-
--- Verification 2: Reconstructed minus original
--- Expected: 0 rows
-
-SELECT * FROM b2_reconstructed
-EXCEPT ALL
-SELECT * FROM b2_legacy;
-
--- Verification summary
-
+WITH missing_rows AS (
+    SELECT * FROM legacy_sales
+    EXCEPT ALL
+    SELECT * FROM reconstructed_sales
+),
+extra_rows AS (
+    SELECT * FROM reconstructed_sales
+    EXCEPT ALL
+    SELECT * FROM legacy_sales
+)
 SELECT
-    (SELECT COUNT(*) FROM b2_legacy) AS original_rows,
-    (SELECT COUNT(*) FROM b2_reconstructed) AS reconstructed_rows,
+    (SELECT COUNT(*) FROM legacy_sales)
+        AS original_rows,
+    (SELECT COUNT(*) FROM reconstructed_sales)
+        AS reconstructed_rows,
+    (SELECT COUNT(*) FROM missing_rows)
+        AS missing_rows,
+    (SELECT COUNT(*) FROM extra_rows)
+        AS extra_rows,
     CASE
-        WHEN NOT EXISTS (
-            SELECT * FROM b2_legacy
-            EXCEPT ALL
-            SELECT * FROM b2_reconstructed
-        )
-        AND NOT EXISTS (
-            SELECT * FROM b2_reconstructed
-            EXCEPT ALL
-            SELECT * FROM b2_legacy
-        )
+        WHEN NOT EXISTS (SELECT 1 FROM missing_rows)
+         AND NOT EXISTS (SELECT 1 FROM extra_rows)
         THEN 'PASS'
         ELSE 'FAIL'
-    END AS verification_result;
+    END AS result;
+
+-- 7. Remove temporary test objects
 
 ROLLBACK;
