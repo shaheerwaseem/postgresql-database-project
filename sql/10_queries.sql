@@ -2,6 +2,7 @@
 SET search_path TO ticket, public;
 
 -- Q1: Event performances, tickets sold and revenue
+-- Expected rows: 40
 SELECT e.event_id, e.title,
     COUNT(DISTINCT p.performance_id) AS performances,
     COUNT(bl.line_no) AS tickets_sold,
@@ -16,6 +17,7 @@ GROUP BY e.event_id, e.title;
 
 
 -- Q2: Performances with less than 10% seats remaining
+-- Expected rows: 3
 SELECT p.performance_id, e.title, v.city,
     o.name AS organizer, p.seats_remaining
 FROM performance p
@@ -27,6 +29,7 @@ WHERE p.seats_remaining < h.capacity * 0.10;
 
 
 -- Q3a: Customers without confirmed bookings (LEFT JOIN)
+-- Expected rows: 50
 SELECT c.customer_id, c.name
 FROM customer c
 LEFT JOIN booking b
@@ -36,6 +39,7 @@ WHERE b.booking_id IS NULL;
 
 
 -- Q3b: Same question using NOT EXISTS
+-- Expected rows: 50
 SELECT c.customer_id, c.name
 FROM customer c
 WHERE NOT EXISTS (
@@ -46,6 +50,7 @@ WHERE NOT EXISTS (
 
 
 -- Q4: Monthly net sales and average booking value
+-- Expected rows: 12
 WITH months AS (
     SELECT generate_series(
         DATE '2026-01-01',
@@ -80,6 +85,7 @@ ORDER BY m.month;
 
 
 -- Q5: Top three events by tickets sold per city
+-- Expected rows: 18
 WITH event_sales AS (
     SELECT v.city, e.event_id, e.title,
         COUNT(bl.line_no) AS tickets_sold
@@ -106,6 +112,7 @@ WHERE ranking <= 3;
 
 
 -- Q6: Clerks with above-average sales
+-- Expected rows: 6
 SELECT s.staff_id, s.name,
     COALESCE(SUM(b.total_amount), 0) AS sales
 FROM staff s
@@ -130,6 +137,7 @@ HAVING COALESCE(SUM(b.total_amount), 0) > (
 
 
 -- Q7: Events without sales in the last 90 days of data
+-- Expected rows: 6
 SELECT e.event_id, e.title
 FROM event e
 WHERE NOT EXISTS (
@@ -147,6 +155,7 @@ WHERE NOT EXISTS (
 
 
 -- Q8: Bookings with incorrect stored totals
+-- Expected rows: 0
 SELECT b.booking_id, b.total_amount,
     ROUND((
         COALESCE(SUM(bl.ticket_price), 0)
@@ -164,6 +173,7 @@ HAVING b.total_amount <> ROUND((
 
 
 -- Q9: December performances with insufficient ushers
+-- Expected rows: 0
 WITH sold_sections AS (
     SELECT DISTINCT ss.performance_id, s.section_id
     FROM seat_status ss
@@ -187,6 +197,7 @@ HAVING COUNT(DISTINCT ss.section_id)
 
 
 -- Q10: Cheapest price and difference from first performance
+-- Expected rows: 160
 WITH prices AS (
     SELECT p.event_id, pl.category_id, pl.price,
         FIRST_VALUE(pl.price) OVER (
@@ -207,6 +218,7 @@ GROUP BY e.event_id, e.title, c.category_code, pr.first_price;
 
 
 -- Q11: Staff supervisors and venue headcount
+-- Expected rows: 36
 SELECT s.staff_id, s.name,
     supervisor.name AS supervisor,
     v.name AS venue,
@@ -220,6 +232,7 @@ LEFT JOIN venue v ON v.venue_id = s.venue_id;
 
 
 -- Q12: Promo codes exceeding 80% redemption capacity
+-- Expected rows: 0
 SELECT pc.code, pc.max_redemptions,
     COUNT(pr.redemption_id) AS uses,
     ROUND(
@@ -234,6 +247,7 @@ HAVING COUNT(pr.redemption_id)
 
 
 -- Q13: Average booking lead time by event type and quarter
+-- Expected rows: 12
 SELECT e.event_kind,
     EXTRACT(QUARTER FROM p.start_time) AS quarter,
     ROUND(AVG(
@@ -249,6 +263,7 @@ ORDER BY e.event_kind, quarter;
 
 
 -- Q14: Ushers assigned to every section of hall 1
+-- Expected rows: 0
 SELECT s.staff_id, s.name
 FROM staff s
 WHERE s.staff_role = 'USHER'
@@ -268,18 +283,21 @@ AND NOT EXISTS (
 
 
 -- Q15a: Cities with customers but no venue
+-- Expected rows: 2
 SELECT city FROM customer
 EXCEPT
 SELECT city FROM venue;
 
 
 -- Q15b: Cities with both customers and venues
+-- Expected rows: 6
 SELECT city FROM customer
 INTERSECT
 SELECT city FROM venue;
 
 
 -- Q16: Revenue by venue, hall and grand total
+-- Expected rows: 19
 SELECT
     COALESCE(v.name, 'ALL VENUES') AS venue,
     COALESCE(h.name, 'ALL HALLS') AS hall,
@@ -294,6 +312,7 @@ GROUP BY ROLLUP (v.name, h.name);
 
 
 -- Q17: Percentage sold within seven days of performance
+-- Expected rows: 12
 SELECT
     DATE_TRUNC('month', p.start_time)::DATE AS month,
     COUNT(*) AS tickets_sold,
@@ -313,6 +332,7 @@ ORDER BY 1;
 
 
 -- Q18: ABC classification of events by revenue
+-- Expected rows: 40
 WITH revenues AS (
     SELECT e.event_id, e.title,
         COALESCE(SUM(bl.ticket_price), 0) AS revenue
@@ -349,6 +369,7 @@ ORDER BY revenue DESC, event_id;
 
 
 -- Q19: Running available seats for performance 1
+-- Expected rows: 690
 SELECT history_id, changed_at, seat_id,
     old_status, new_status,
     SUM(
@@ -365,6 +386,7 @@ ORDER BY changed_at, history_id;
 
 
 -- Q20: Late check-ins and customer late arrival count
+-- Expected rows: 189
 SELECT c.customer_id, c.name, e.title,
     ci.booking_id, ci.line_no,
     ROUND(
