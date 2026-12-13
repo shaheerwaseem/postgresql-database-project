@@ -44,7 +44,7 @@ jobs:
           BEGIN;
           UPDATE ticket.performance SET start_time = CURRENT_TIMESTAMP + INTERVAL '1 day', end_time = CURRENT_TIMESTAMP + INTERVAL '1 day 2 hours'
           WHERE performance_id = (SELECT performance_id FROM ticket.booking WHERE status = 'CONFIRMED' LIMIT 1);
-          DO $
+          DO $verify$
           DECLARE bid integer;
           BEGIN
             SELECT booking_id INTO STRICT bid FROM ticket.v_open_bookings WHERE status = 'CONFIRMED' LIMIT 1;
@@ -54,7 +54,7 @@ jobs:
             EXCEPTION WHEN SQLSTATE '44000' THEN
               RAISE NOTICE 'PASS: CHECK OPTION rejected update';
             END;
-          END $;
+          END $verify$;
           ROLLBACK;
           SQL
 
