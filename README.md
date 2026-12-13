@@ -1,3 +1,58 @@
+Scenario: S4 — Event Ticketing
+
+
+
+# CMPE 351 — PostgreSQL Database Project
+
+## Project Overview
+
+This project implements a PostgreSQL database for an
+Event Ticketing system that manages events, venues,
+performances, seats, bookings, tickets and check-ins.
+
+## Technologies
+
+- PostgreSQL 18
+- pgAdmin 4
+- GitHub
+- Draw.io
+
+## M1 — Requirements and Database Design
+
+### Documentation
+
+- [Requirements](docs/requirements.md)
+- [ER Design](docs/er_design.md)
+- [ER Diagram](docs/ER_Diagram_v2.png)
+- [Editable ER Diagram](docs/ER_Diagram_v2.drawio)
+- [B2 Normalization](docs/normalization_b2.md)
+- [B3 Normalization](docs/normalization_b3.md)
+- [B4 Normalization](docs/normalization_b4.md)
+- [ER PDF](docs/ER.pdf)
+
+### SQL Verification
+
+- [B2 Verification Script](sql/b2_verification.sql)
+
+To verify B2, open the SQL script in the PostgreSQL
+Query Tool and execute it.
+
+Verification results:
+
+- Original rows: 5
+- Reconstructed rows: 5
+- Missing rows: 0
+- Additional rows: 0
+- Result: PASS
+
+## Project Milestones
+
+| Milestone | Deadline | Tag |
+|---|---|---|
+| M1 | November 29, 2026 | m1 |
+| M2 | December 13, 2026 | m2 |
+| Final | December 27, 2026 | v1.0 |
+
 ## Current Status
 
 M1 and the main database implementation for M2 have been completed.
