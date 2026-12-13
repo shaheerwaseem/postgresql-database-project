@@ -16,6 +16,19 @@ superkey.
 
 ## 2. BookingLine
 
+
+An additional candidate key is (booking_id, seat_id), enforced by a UNIQUE constraint.
+
+This prevents the same seat from appearing more than once within a booking.
+
+Additional functional dependency:
+
+(booking_id, seat_id) → line_no, ticket_price
+
+Both determinants are candidate keys. Therefore, BOOKING_LINE remains in BCNF.
+
+
+
 ### Relation
 
 booking_line(
