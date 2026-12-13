@@ -43,3 +43,11 @@ jobs:
         run: |
           count=$(psql -d cmpe351_build_test -Atc "SELECT COUNT(*) FROM ticket.booking;")
           test "$count" = "400"
+
+
+        - name: Collect query result counts
+        run: |
+          psql -d cmpe351_build_test \
+            -v ON_ERROR_STOP=1 \
+            -f sql/10_queries.sql > query-results.txt
+          grep -E '^\([0-9]+ rows?\)$' query-results.txt
