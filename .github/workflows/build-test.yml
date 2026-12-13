@@ -33,7 +33,30 @@ jobs:
         run: bash build.sh cmpe351_build_test
 
       - name: Verify bookings
-        run: psql -d cmpe351_build_test -c "SELECT COUNT(*) FROM ticket.booking;"
+        run: |
+          test "$(psql -d cmpe351_build_test -Atc 'SELECT COUNT(*) FROM ticket.booking;')" = 400
+          test "$(psql -d cmpe351_build_test -Atc 'SELECT COUNT(*) FROM ticket.v_seat_availability WHERE almost_sold_out;')" = 3
+          test "$(psql -d cmpe351_build_test -Atc 'SELECT COUNT(*) FROM ticket.performance p JOIN ticket.v_seat_availability v USING (performance_id) WHERE p.seats_remaining <> v.available;')" = 0
+          test "$(psql -d cmpe351_build_test -Atc "SELECT COUNT(*) FROM information_schema.views WHERE table_schema = 'ticket';")" = 5
+      - name: Verify view check option
+        run: |
+          psql -d cmpe351_build_test -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          UPDATE ticket.performance SET start_time = CURRENT_TIMESTAMP + INTERVAL '1 day', end_time = CURRENT_TIMESTAMP + INTERVAL '1 day 2 hours'
+          WHERE performance_id = (SELECT performance_id FROM ticket.booking WHERE status = 'CONFIRMED' LIMIT 1);
+          DO $
+          DECLARE bid integer;
+          BEGIN
+            SELECT booking_id INTO STRICT bid FROM ticket.v_open_bookings WHERE status = 'CONFIRMED' LIMIT 1;
+            BEGIN
+              UPDATE ticket.v_open_bookings SET status = 'CANCELLED' WHERE booking_id = bid;
+              RAISE EXCEPTION 'CHECK OPTION failed to reject update';
+            EXCEPTION WHEN SQLSTATE '44000' THEN
+              RAISE NOTICE 'PASS: CHECK OPTION rejected update';
+            END;
+          END $;
+          ROLLBACK;
+          SQL
 
       - name: Query results
         run: psql -d cmpe351_build_test -v ON_ERROR_STOP=1 -f sql/10_queries.sql
