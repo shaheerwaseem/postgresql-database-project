@@ -13,6 +13,10 @@ psql -v ON_ERROR_STOP=1 -d "$DB_NAME" \
     -f sql/02_functions.sql \
     -f sql/03_triggers.sql \
     -f sql/04_views.sql \
-    -f sql/10_queries.sql
+    -f sql/07_indexes.sql \
+    -f sql/05_security.sql \
+    -f sql/10_queries.sql \
+    -f sql/20_tests.sql \
+    -f sql/21_security_tests.sql
 
-echo "M2 database build completed successfully."
+echo "Database build completed successfully."
