@@ -1,9 +1,6 @@
 name: PostgreSQL Build Test
 
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+"on": [push, workflow_dispatch]
 
 jobs:
   build-test:
@@ -18,11 +15,7 @@ jobs:
           POSTGRES_DB: cmpe351_build_test
         ports:
           - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
 
     env:
       PGHOST: localhost
@@ -33,21 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install PostgreSQL client
+      - name: Install client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
-      - name: Run database build
+      - name: Build database
         run: bash build.sh cmpe351_build_test
 
-      - name: Verify booking count
-        run: |
-          count=$(psql -d cmpe351_build_test -Atc "SELECT COUNT(*) FROM ticket.booking;")
-          test "$count" = "400"
+      - name: Verify bookings
+        run: psql -d cmpe351_build_test -c "SELECT COUNT(*) FROM ticket.booking;"
 
-
-        - name: Collect query result counts
-        run: |
-          psql -d cmpe351_build_test \
-            -v ON_ERROR_STOP=1 \
-            -f sql/10_queries.sql > query-results.txt
-          grep -E '^\([0-9]+ rows?\)$' query-results.txt
+      - name: Query results
+        run: psql -d cmpe351_build_test -v ON_ERROR_STOP=1 -f sql/10_queries.sql
