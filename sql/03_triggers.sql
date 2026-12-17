@@ -87,8 +87,20 @@ FOR EACH ROW EXECUTE FUNCTION snapshot_price();
 
 CREATE FUNCTION refresh_booking_total() RETURNS trigger
 LANGUAGE plpgsql SET search_path = ticket, pg_temp AS $fn$
+DECLARE promo_percent numeric;
 BEGIN
-    UPDATE booking SET total_amount=booking_total(NEW.booking_id) WHERE booking_id=NEW.booking_id;
+    -- Recompute the promotion when another held seat is added after redemption.
+    SELECT p.discount_percent INTO promo_percent
+    FROM promo_redemption pr JOIN promo_code p USING(promo_code_id)
+    WHERE pr.booking_id=NEW.booking_id;
+    IF FOUND THEN
+        UPDATE booking SET discount_amount=ROUND(
+            (SELECT COALESCE(SUM(ticket_price),0)
+             FROM booking_line WHERE booking_id=NEW.booking_id) * promo_percent/100,2)
+        WHERE booking_id=NEW.booking_id;
+    END IF;
+    UPDATE booking SET total_amount=booking_total(NEW.booking_id)
+    WHERE booking_id=NEW.booking_id;
     RETURN NEW;
 END;
 $fn$;
