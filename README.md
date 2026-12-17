@@ -1,115 +1,76 @@
 Scenario: S4 — Event Ticketing
 
+# CMPE351 — PostgreSQL Database Project
 
+**Ladin Tickets** | PostgreSQL 18 | Schema `ticket`
 
-# CMPE 351 — PostgreSQL Database Project
+A normalized event-ticketing database for venues, performances, seats, 10-minute booking holds, payments, partial refunds, promotions and one-time admissions. The implementation includes 22 tables, five views, three functions, four procedures, business-rule triggers, audit trails, indexes and restricted roles.
 
-## Project Overview
+## Milestones and references
 
-This project implements a PostgreSQL database for an
-Event Ticketing system that manages events, venues,
-performances, seats, bookings, tickets and check-ins.
+**M1:** [Requirements](docs/requirements.md), [ER design](docs/er_design.md), [diagram](docs/ER_Diagram_v2.png), [editable diagram](docs/ER_Diagram_v2.drawio), [ER PDF](docs/ER.pdf), [B2](docs/normalization_b2.md), [B3](docs/normalization_b3.md), [B4](docs/normalization_b4.md), and [B2 verification SQL](sql/b2_verification.sql).
 
-## Technologies
+**M2:** [Schema](sql/01_schema.sql), [synthetic seed](sql/06_seed.sql), [20 business queries](sql/10_queries.sql), [five views](sql/04_views.sql) and the clean build.
 
-- PostgreSQL 18
-- pgAdmin 4
-- GitHub
-- Draw.io
+**Final-development:** [Functions and procedures](sql/02_functions.sql), [triggers](sql/03_triggers.sql), [security](sql/05_security.sql), [index benchmarks](sql/07_indexes.sql), [business tests](sql/20_tests.sql), [permissions tests](sql/21_security_tests.sql), [300,000-row history generator](perf/generate_perf_data.sql), [concurrency harness](concurrency/run.sh), and the [technical report](docs/REPORT.md).
 
-## M1 — Requirements and Database Design
+## Sample-data counts
 
-### Documentation
-
-- [Requirements](docs/requirements.md)
-- [ER Design](docs/er_design.md)
-- [ER Diagram](docs/ER_Diagram_v2.png)
-- [Editable ER Diagram](docs/ER_Diagram_v2.drawio)
-- [B2 Normalization](docs/normalization_b2.md)
-- [B3 Normalization](docs/normalization_b3.md)
-- [B4 Normalization](docs/normalization_b4.md)
-- [ER PDF](docs/ER.pdf)
-
-### SQL Verification
-
-- [B2 Verification Script](sql/b2_verification.sql)
-
-To verify B2, open the SQL script in the PostgreSQL
-Query Tool and execute it.
-
-Verification results:
-
-- Original rows: 5
-- Reconstructed rows: 5
-- Missing rows: 0
-- Additional rows: 0
-- Result: PASS
-
-## Project Milestones
-
-| Milestone | Deadline | Tag |
-|---|---|---|
-| M1 | November 29, 2026 | m1 |
-| M2 | December 13, 2026 | m2 |
-| Final | December 27, 2026 | v1.0 |
-
-## Current Status
-
-M1 and the main database implementation for M2 have been completed.
-
-## M2 — Database Implementation
-
-- 22 relational tables
-- Primary and foreign key constraints
-- Composite and alternate candidate keys
-- Monetary domain constraint
-- Realistic sample data
-- 20 business queries
-- Five database views
-- Automated database build
-- GitHub Actions build testing
-
-### Sample Data
-
-| Entity | Records |
+| Entity | Count |
 |---|---:|
-| Venues | 6 |
-| Halls | 12 |
-| Seats | 2880 |
-| Events | 40 |
-| Performances | 120 |
-| Customers | 300 |
-| Staff | 36 |
-| Bookings | 400 |
-| Booking lines | 1200 |
-| Payments | 380 |
-| Refunds | 30 |
-| Check-ins | 660 |
+| Venues / halls / seats | 6 / 12 / 2,880 |
+| Events / performances / organizers | 40 / 120 / 10 |
+| Customers / staff | 300 / 36 |
+| Bookings / lines | 400 / 1,200 |
+| Payments / refunds / check-ins | 380 / 30 / 660 |
+| Additional seat-status history | 300,000 (separate script) |
 
-### Build Instructions
+All data is synthetic and representative, not real customer data.
 
-Create an empty PostgreSQL database:
+## Online build and verification
+
+[GitHub Actions: PostgreSQL Build Test](.github/workflows/build-test.yml) starts a fresh PostgreSQL 18 service, recreates the application schema, verifies booking and view invariants, executes all queries, tests positive/negative business rules and permissions, imports 300,000 historical transitions twice to check repeatability, and runs two real simultaneous PostgreSQL clients for concurrency tests.
+
+GitHub Actions run #38 passed on commit `6503aef`; later changes require their own CI verification. You can check everything in GitHub online; no local repository folder is needed.
+
+## Local reproduction, when required by a reviewer
 
 ```bash
 createdb cmpe351_event_ticketing
-```
-
-From the repository root, execute:
-
-```bash
 bash build.sh cmpe351_event_ticketing
 ```
 
-Configure PGHOST, PGPORT and PGUSER as necessary for your PostgreSQL connection.
+**Warning:** this drops and recreates the `ticket` schema. Use a disposable database. Set `PGHOST`, `PGPORT`, `PGUSER` and `PGPASSWORD` for your environment.
 
-The build script resets the ticket schema, creates the tables, generates sample data, creates views and executes the business queries.
+Run optional datasets and experiments separately:
 
-**Warning:** The build removes existing data in the ticket schema.
+```bash
+psql -v ON_ERROR_STOP=1 -d cmpe351_event_ticketing -f perf/generate_perf_data.sql
+bash concurrency/run.sh cmpe351_event_ticketing
+```
 
-### Automated Verification
+The large-history script takes an exclusive lock and temporarily disables its history user trigger for an offline benchmark. It is not for production online seat updates. The concurrency harness uses temporary `concurrency_demo` tables and cleans them up.
 
-GitHub Actions tests the build using a fresh PostgreSQL 18 database and verifies the booking count.
+## SQL interface
 
-### Final Milestone
+| Name | Purpose |
+|---|---|
+| `ticket.seat_map(performance_id)` | availability, category and price for a performance |
+| `ticket.booking_total(booking_id)` | tickets minus promo + TRY 10 per line, with 20% VAT |
+| `ticket.promo_uses_left(promo_id)` | available promo redemptions |
+| `ticket.hold_seats(booking_id, seat_ids[])` | lock inventory and hold selected seats |
+| `ticket.confirm_booking(booking_id)` | validate and confirm the hold |
+| `ticket.check_in_ticket(booking_id, line_no, gate)` | record admission once |
+| `ticket.move_booking(booking_id, new_performance_id, new_seat_ids[])` | move confirmed seats atomically |
 
-The final milestone will implement stored procedures, functions, triggers, indexes, concurrency experiments, security roles and business rule tests.
+The seven group roles are `ticket_admin`, `box_office_clerk`, `door_staff`, `event_planner`, `finance_officer`, `marketing_officer` and `auditor`. The public organizer directory excludes commission and contract fee. See the report for the detailed rule matrix and limitations.
+
+## Report and demonstration
+
+Read [docs/REPORT.md](docs/REPORT.md) and the [browser-only demo and oral guide](docs/DEMO_GUIDE.md). The [report PDF](docs/REPORT.pdf) is generated by GitHub Actions when its report job runs. The source ER diagram is already available as [docs/ER.pdf](docs/ER.pdf).
+
+**Suggested demonstration (under eight minutes):** show green CI, explain composite keys and the status/history mechanism, demonstrate a valid hold/confirm and a rejected duplicate seat, show a denied role permission, and explain a concurrency anomaly and its solution.
+
+**Oral defense:** explain 3NF/BCNF, FK deletion rules, price snapshots, VAT and fee, ordered locks, SERIALIZABLE, privilege boundaries, audit logging and why the 300,000-row benchmark is synthetic.
+
+No demonstration video or final release tag is asserted to exist. The original M2 submission/tag is preserved; final work is isolated in `final-development`. Create `v1.0` only after checking the final CI and student deliverables. AI assistance was used in implementation and documentation; course disclosure rules apply.
