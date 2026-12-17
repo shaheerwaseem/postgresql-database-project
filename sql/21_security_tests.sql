@@ -17,4 +17,39 @@ RESET ROLE;
 SET ROLE finance_officer;
 SELECT count(commission_rate) FROM ticket.organizer;
 RESET ROLE;
+SET ROLE door_staff;
+SELECT count(*) FROM ticket.check_in;
+RESET ROLE;
+SET ROLE event_planner;
+SELECT count(*) FROM ticket.performance;
+RESET ROLE;
+SET ROLE marketing_officer;
+SELECT count(*) FROM ticket.v_monthly_sales;
+RESET ROLE;
+SET ROLE auditor;
+SELECT count(*) FROM ticket.seat_status_history;
+DO $test$
+BEGIN
+ BEGIN
+  DELETE FROM ticket.booking WHERE false;
+  RAISE EXCEPTION 'Auditor write unexpectedly permitted';
+ EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'PASS auditor write denied'; END;
+END;
+$test$;
+RESET ROLE;
+SET ROLE ticket_admin;
+SELECT count(commission_rate) FROM ticket.organizer;
+RESET ROLE;
+DO $test$
+DECLARE n text;
+BEGIN
+ FOREACH n IN ARRAY ARRAY['box_office_clerk','door_staff','event_planner','marketing_officer','auditor'] LOOP
+ IF has_column_privilege(n,'ticket.organizer','commission_rate','SELECT')
+ OR has_column_privilege(n,'ticket.organizer','contract_fee','SELECT') THEN
+ RAISE EXCEPTION 'Confidential access granted to %',n;
+ END IF;
+ RAISE NOTICE 'PASS confidential columns restricted for %',n;
+ END LOOP;
+END;
+$test$;
 ROLLBACK;
