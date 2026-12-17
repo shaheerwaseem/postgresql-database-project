@@ -12,7 +12,7 @@ Ladin Tickets sells tickets for concerts, theatre plays and film screenings via 
 
 The sample model has 22 tables, 5 views, 3 user functions and 4 stored procedures. Seed data includes 6 venues, 12 halls, 2,880 physical seats, 40 events, 120 performances, 300 customers, 36 employees, 400 bookings, 1,200 booking lines, 380 payments, 30 refunds and 660 check-ins. Every performance has a status row for every seat in its hall; the corresponding inventory and history are initialized by the seed generator. The separate large-data script adds 300,000 artificial seat-history transitions without changing current seat ownership.
 
-A GitHub Actions job builds PostgreSQL 18 in a fresh service container, executes schema/seed/functions/triggers/views/indexes/security, runs 20 query specifications and the SQL regression scripts, checks the seat-availability view, executes a 300,000-row import twice to assess idempotence and runs two-session concurrency exercises. The user confirmed run #38 passed after the FK-RESTRICT negative-test fix.
+A GitHub Actions job builds PostgreSQL 18 in a fresh service container, executes schema/seed/functions/triggers/views/indexes/security, runs 20 query specifications and the SQL regression scripts (including booking-move rollback), checks the seat-availability view, executes a 300,000-row import twice to assess idempotence and runs two-session concurrency exercises. The user confirmed run #38 passed after the FK-RESTRICT negative-test fix.
 
 ## 2. Scope, users and assumptions
 
@@ -141,7 +141,7 @@ Seven NOLOGIN group roles exist: `ticket_admin`, `box_office_clerk`, `door_staff
 
 `sql/21_security_tests.sql` exercises all role identities with `SET ROLE`, including negative privilege cases and positive finance/admin reads. `audit_log` stores the changed table/key, old and new JSON and the effective session identity for price-list and organizer contractual edits.
 
-An administrator must provision separate LOGIN identities and membership for real users. NOLOGIN roles alone do not authenticate users, and `check_in_ticket` assumes a door-staff login name matching the local part of a staff email. That mapping must be made explicit and tested before deployment.
+The final development scripts provide two demo LOGIN identities (`staff1` and `staff13`) mapped to seeded staff and member roles. They have **no passwords in the repository**; an administrator must configure authentication for actual external connections. The permission tests now exercise a door-staff login and call `check_in_ticket`. The wider staff/login identity mapping still requires deployment-specific configuration.
 
 ## 12. Test design and observed CI results
 
@@ -175,8 +175,8 @@ Deliverables: `docs/requirements.md`, `docs/er_design.md`, editable and image ER
 ## 14. Known limitations and recommended improvements
 
 1. Some invariants are enforced by stored-procedure discipline plus privileges rather than by constraints covering every possible privileged direct UPDATE/DELETE. Additional triggers should guard booking-line edits, payment deletion and materialized total tampering if access is broadened.
-2. Promo discount is refreshed at redemption, but adding lines after redemption can produce an outdated discount unless a further refresh/check is added. A production solution should freeze basket edits after redemption or recompute atomically on every line mutation.
-3. Booking moves depend on same-event/category validation and transaction atomicity; the implementation needs independent tests for duplicate destination IDs, seat swaps and mid-procedure errors. The existing tests do not yet demonstrate every possible rollback branch.
+2. Promo discount is refreshed at redemption and, after the final-development regression fix, whenever an additional held booking line is inserted. The test validates both the recomputed discount and booking total. Direct line UPDATE/DELETE by privileged roles remains outside that tested path.
+3. Booking moves depend on same-event/category validation and transaction atomicity; the dedicated `sql/22_move_tests.sql` now exercises a failure during the second destination seat, verifies rollback of the first destination seat, and checks a successful two-seat transfer. Seat swaps and other privileged direct updates remain potential edge cases.
 4. Role privileges for planners, marketing and finance are intentionally narrow. Workflow-specific write rights should be added through audited, validated procedures rather than broad direct table grants.
 5. Current-seating history after an offline 300,000-row import must be compared by changed_at/history_id; the import is not an online seat transition service.
 6. The benchmark data generator creates repeated patterned transitions. It does not simulate realistic customer demand, physical seat degradation or seasonal ticket demand.
