@@ -17,6 +17,7 @@ psql -v ON_ERROR_STOP=1 -d "$DB_NAME" \
     -f sql/05_security.sql \
     -f sql/10_queries.sql \
     -f sql/20_tests.sql \
+    -f sql/22_move_tests.sql \
     -f sql/21_security_tests.sql
 
 echo "Database build completed successfully."
