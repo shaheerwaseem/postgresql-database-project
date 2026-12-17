@@ -35,4 +35,36 @@ BEGIN
     RAISE NOTICE 'PASS cancellation releases seat';
 END;
 $test$;
+DO $extra$
+DECLARE bid int; pid int; sid int; oldprice numeric; cat int; total numeric;
+BEGIN
+ SELECT ss.performance_id,ss.seat_id,sec.category_id INTO STRICT pid,sid,cat
+ FROM seat_status ss JOIN seat s USING(seat_id) JOIN section sec USING(section_id)
+ WHERE ss.status='AVAILABLE' LIMIT 1;
+ INSERT INTO booking(customer_id,performance_id,sales_channel) VALUES(1,pid,'ONLINE') RETURNING booking_id INTO bid;
+ BEGIN
+  CALL confirm_booking(bid);
+  RAISE EXCEPTION 'Empty booking confirmed' USING ERRCODE='XX000';
+ EXCEPTION WHEN raise_exception THEN RAISE NOTICE 'PASS empty confirmation rejected'; END;
+ CALL hold_seats(bid,ARRAY[sid]);
+ SELECT ticket_price INTO oldprice FROM booking_line WHERE booking_id=bid;
+ UPDATE price_list SET price=price+1 WHERE performance_id=pid AND category_id=cat;
+ IF (SELECT ticket_price FROM booking_line WHERE booking_id=bid)<>oldprice THEN RAISE EXCEPTION 'Price snapshot changed'; END IF;
+ RAISE NOTICE 'PASS price snapshot preserved';
+ IF NOT EXISTS(SELECT 1 FROM audit_log WHERE table_name LIKE '%price_list%') THEN RAISE EXCEPTION 'Missing price audit'; END IF;
+ RAISE NOTICE 'PASS price audit';
+ SELECT total_amount INTO total FROM booking WHERE booking_id=bid;
+ IF total<>round((oldprice+10)*1.2,2) THEN RAISE EXCEPTION 'Incorrect service fee or VAT'; END IF;
+ RAISE NOTICE 'PASS booking total';
+ BEGIN
+  DELETE FROM customer WHERE customer_id=1;
+  RAISE EXCEPTION 'Referenced customer deleted' USING ERRCODE='XX000';
+ EXCEPTION WHEN foreign_key_violation THEN RAISE NOTICE 'PASS referenced customer protected'; END;
+ UPDATE booking SET booking_time=CURRENT_TIMESTAMP-interval '11 minutes' WHERE booking_id=bid;
+ BEGIN
+  CALL confirm_booking(bid);
+  RAISE EXCEPTION 'Expired hold confirmed' USING ERRCODE='XX000';
+ EXCEPTION WHEN raise_exception THEN RAISE NOTICE 'PASS expired hold rejected'; END;
+END;
+$extra$;
 ROLLBACK;
