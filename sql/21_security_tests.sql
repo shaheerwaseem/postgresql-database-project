@@ -58,14 +58,16 @@ FROM ticket.booking b JOIN ticket.booking_line bl USING(booking_id)
 WHERE b.status='CONFIRMED'
 AND NOT EXISTS (SELECT 1 FROM ticket.check_in c WHERE c.booking_id=bl.booking_id AND c.line_no=bl.line_no)
 ORDER BY b.booking_id,bl.line_no LIMIT 1 \gset
+SELECT set_config('ticket.demo_bid', :'demo_bid', true);
+SELECT set_config('ticket.demo_line', :'demo_line', true);
 
 SET SESSION AUTHORIZATION staff13;
 CALL ticket.check_in_ticket(:demo_bid,:demo_line,'Demo Gate');
 RESET SESSION AUTHORIZATION;
 DO $check$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM ticket.check_in WHERE booking_id=:demo_bid AND line_no=:demo_line)
-    OR (SELECT status FROM ticket.booking WHERE booking_id=:demo_bid)<>'CHECKED_IN' THEN
+ IF NOT EXISTS(SELECT 1 FROM ticket.check_in WHERE booking_id=current_setting('ticket.demo_bid')::integer AND line_no=current_setting('ticket.demo_line')::integer)
+    OR (SELECT status FROM ticket.booking WHERE booking_id=current_setting('ticket.demo_bid')::integer)<>'CHECKED_IN' THEN
   RAISE EXCEPTION 'Door check-in failed';
  END IF;
  RAISE NOTICE 'PASS door staff login check-in';
