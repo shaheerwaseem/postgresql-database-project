@@ -66,3 +66,6 @@ jobs:
           psql -d cmpe351_build_test -v ON_ERROR_STOP=1 -f perf/generate_perf_data.sql
           psql -d cmpe351_build_test -v ON_ERROR_STOP=1 -f perf/generate_perf_data.sql
           test "$(psql -d cmpe351_build_test -Atc 'SELECT COUNT(*) FROM ticket.seat_status_history;')" -ge 300000
+
+      - name: Concurrency experiments
+        run: bash concurrency/run.sh cmpe351_build_test
