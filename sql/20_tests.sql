@@ -59,7 +59,7 @@ BEGIN
  BEGIN
   DELETE FROM customer WHERE customer_id=1;
   RAISE EXCEPTION 'Referenced customer deleted' USING ERRCODE='XX000';
- EXCEPTION WHEN foreign_key_violation THEN RAISE NOTICE 'PASS referenced customer protected'; END;
+ EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN RAISE NOTICE 'PASS referenced customer protected'; END;
  UPDATE booking SET booking_time=CURRENT_TIMESTAMP-interval '11 minutes' WHERE booking_id=bid;
  BEGIN
   CALL confirm_booking(bid);
