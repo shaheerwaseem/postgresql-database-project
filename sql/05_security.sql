@@ -7,6 +7,20 @@ BEGIN
  END LOOP;
 END;
 $roles$;
+-- Demonstration login principals match seeded staff e-mail local parts.
+-- No passwords are stored in the repo; DB administrator configures authentication.
+DO $logins$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='staff1') THEN
+  CREATE ROLE staff1 LOGIN;
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='staff13') THEN
+  CREATE ROLE staff13 LOGIN;
+ END IF;
+END;
+$logins$;
+GRANT box_office_clerk TO staff1;
+GRANT door_staff TO staff13;
 REVOKE ALL ON SCHEMA ticket FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA ticket FROM PUBLIC;
 REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA ticket FROM PUBLIC;
