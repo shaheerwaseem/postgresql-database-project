@@ -52,4 +52,26 @@ BEGIN
  END LOOP;
 END;
 $test$;
+-- End-to-end login mapping and door check-in authorization.
+SELECT b.booking_id AS demo_bid, bl.line_no AS demo_line
+FROM ticket.booking b JOIN ticket.booking_line bl USING(booking_id)
+WHERE b.status='CONFIRMED'
+AND NOT EXISTS (SELECT 1 FROM ticket.check_in c WHERE c.booking_id=bl.booking_id AND c.line_no=bl.line_no)
+ORDER BY b.booking_id,bl.line_no LIMIT 1 \gset
+
+SET SESSION AUTHORIZATION staff13;
+CALL ticket.check_in_ticket(:demo_bid,:demo_line,'Demo Gate');
+RESET SESSION AUTHORIZATION;
+DO $check$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM ticket.check_in WHERE booking_id=:demo_bid AND line_no=:demo_line)
+    OR (SELECT status FROM ticket.booking WHERE booking_id=:demo_bid)<>'CHECKED_IN' THEN
+  RAISE EXCEPTION 'Door check-in failed';
+ END IF;
+ RAISE NOTICE 'PASS door staff login check-in';
+END;
+$check$;
+SET SESSION AUTHORIZATION staff1;
+SELECT count(*) FROM ticket.booking;
+RESET SESSION AUTHORIZATION;
 ROLLBACK;
