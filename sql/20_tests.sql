@@ -70,7 +70,7 @@ $extra$;
 DO $promo_test$
 DECLARE bid int; perf int; seats int[]; total_lines numeric; pct numeric; applied numeric;
 BEGIN
- SELECT ss.performance_id,array_agg(ss.seat_id ORDER BY ss.seat_id)[1:2]
+ SELECT ss.performance_id,(array_agg(ss.seat_id ORDER BY ss.seat_id))[1:2]
  INTO perf,seats
  FROM seat_status ss
  WHERE ss.status='AVAILABLE'
