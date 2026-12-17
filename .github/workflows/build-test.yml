@@ -60,3 +60,9 @@ jobs:
 
       - name: Query results
         run: psql -d cmpe351_build_test -v ON_ERROR_STOP=1 -f sql/10_queries.sql
+
+      - name: Verify large history dataset
+        run: |
+          psql -d cmpe351_build_test -v ON_ERROR_STOP=1 -f perf/generate_perf_data.sql
+          psql -d cmpe351_build_test -v ON_ERROR_STOP=1 -f perf/generate_perf_data.sql
+          test "$(psql -d cmpe351_build_test -Atc 'SELECT COUNT(*) FROM ticket.seat_status_history;')" -ge 300000
